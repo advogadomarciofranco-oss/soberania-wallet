@@ -1,0 +1,23 @@
+name: Publish Android lab APK
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve verified build and publish test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          mkdir release
+          gh run download 49953482166 --name SoberaniaWallet-Lab-0.1.0 --dir release
+          cd release
+          sha256sum -c SHA256SUMS.txt
+          if grep -q 'android.permission.INTERNET' apk-permissions.txt; then exit 1; fi
+          gh release create v0.1.0-lab SoberaniaWallet-Lab-0.1.0.apk SHA256SUMS.txt apk-permissions.txt --target e1f56071b4ad01756a89a9b612e41f7996995cc9 --prerelease --title 'Soberania Wallet Lab 0.1.0' --notes 'APK experimental de laboratório com assinatura debug, sem acesso à internet, sem chaves e sem transações reais. Não deposite criptomoedas; não auditado. Compilado e testado no GitHub Actions, execução 49953482166; não testado no aparelho.'
