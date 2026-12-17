@@ -1,0 +1,42 @@
+name: Build Android lab
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and unpack project
+        run: |
+          echo '923186c635e6c18c03bc15c3a6789822b265a49614124f0bcea5b25d2cbfdcff  SoberaniaWallet-0.1.0-fonte.zip' | sha256sum -c -
+          unzip -q SoberaniaWallet-0.1.0-fonte.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Run tests and assemble lab
+        working-directory: SoberaniaWallet
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify APK permissions and checksum
+        run: |
+          set -eu
+          APK=SoberaniaWallet/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > apk-permissions.txt
+          if grep -q 'android.permission.INTERNET' apk-permissions.txt; then echo 'Unexpected network permission'; exit 1; fi
+          cp "$APK" SoberaniaWallet-Lab-0.1.0.apk
+          sha256sum SoberaniaWallet-Lab-0.1.0.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SoberaniaWallet-Lab-0.1.0
+          path: |
+            SoberaniaWallet-Lab-0.1.0.apk
+            SHA256SUMS.txt
+            apk-permissions.txt
